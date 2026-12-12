@@ -74,6 +74,7 @@ function SidebarNavGroup({ group, isActive, linkComponent: Link, open, onToggle,
         {group.children.map((child) => (
           <Link key={child.to} to={child.to} className={`dropdown-item${isActive(child.to) ? " active" : ""}`}>
             {child.label}
+            {child.badge ? <span className="badge bg-red text-red-fg ms-2">{child.badge}</span> : null}
           </Link>
         ))}
       </div>

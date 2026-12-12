@@ -9,6 +9,8 @@ import messages from "../../messages";
 
 export interface SidebarProps {
   brand: ReactNode;
+  /** Desktop folded rail only: shown instead of `brand` (e.g. a logo mark). Without it a string `brand` folds to its first letter. */
+  brandMark?: ReactNode;
   /** Links and collapsible groups (`NavGroup` - an entry with `children`). */
   navItems: NavEntry[];
   currentPath: string;
@@ -35,8 +37,23 @@ const SIDEBAR_DRAWER_STYLES = `
 }
 `;
 
-function isActive(currentPath: string, to: string): boolean {
-  return currentPath === to || currentPath.startsWith(`${to}/`);
+/** A link's path without its query (`/overview/shipping?source=SHIP` → `/overview/shipping`). */
+function pathOf(to: string): string {
+  return to.split("?")[0];
+}
+
+function matches(currentPath: string, to: string): boolean {
+  const path = pathOf(to);
+  return currentPath === path || currentPath.startsWith(`${path}/`);
+}
+
+/** The ONE link to mark active: the most specific one matching `currentPath` (longest path), so `/overview` and
+ * `/overview/shipping?source=SHIP` aren't both lit on `/overview/shipping`. */
+function activeLink(navItems: NavEntry[], currentPath: string): string | undefined {
+  return navItems
+    .flatMap((item) => (isNavGroup(item) ? item.children.map((c) => c.to) : [item.to]))
+    .filter((to) => matches(currentPath, to))
+    .sort((a, b) => pathOf(b).length - pathOf(a).length)[0];
 }
 
 /**
@@ -54,7 +71,7 @@ function isActive(currentPath: string, to: string): boolean {
  * the user menu), so it's `sticky-top`; at lg Tabler's own
  * `.navbar-vertical.navbar-expand-lg` rule (position: fixed) outranks it.
  */
-function Sidebar({ brand, navItems, currentPath, linkComponent, folded = false, closedGroups, onToggleGroup, mobileEnd }: SidebarProps) {
+function Sidebar({ brand, brandMark, navItems, currentPath, linkComponent, folded = false, closedGroups, onToggleGroup, mobileEnd }: SidebarProps) {
   const t = useT(messages);
   // The path the drawer was opened on: navigating elsewhere closes it, no effect needed.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -69,13 +86,15 @@ function Sidebar({ brand, navItems, currentPath, linkComponent, folded = false, 
     return () => desktop.removeEventListener("change", close);
   }, [drawerOpen]);
 
+  const active = activeLink(navItems, currentPath);
+  const isActive = (to: string) => to === active;
   const renderNav = (railFolded: boolean) =>
     navItems.map((item) =>
       isNavGroup(item) ? (
         <SidebarNavGroup
           key={`group:${item.label}`}
           group={item}
-          isActive={(to) => isActive(currentPath, to)}
+          isActive={isActive}
           linkComponent={linkComponent}
           open={!closedGroups?.has(item.label)}
           onToggle={() => onToggleGroup?.(item.label)}
@@ -85,7 +104,7 @@ function Sidebar({ brand, navItems, currentPath, linkComponent, folded = false, 
         <SidebarNavItem
           key={item.to}
           item={item}
-          active={isActive(currentPath, item.to)}
+          active={isActive(item.to)}
           linkComponent={linkComponent}
           folded={railFolded}
         />
@@ -107,10 +126,10 @@ function Sidebar({ brand, navItems, currentPath, linkComponent, folded = false, 
         </button>
         <Brand
           label={
-            folded && typeof brand === "string" ? (
+            folded && (brandMark != null || typeof brand === "string") ? (
               // Folded is a desktop-only state - the mobile top bar keeps the full name.
               <>
-                <span className="d-none d-lg-inline">{brand.charAt(0)}</span>
+                <span className="d-none d-lg-inline">{brandMark ?? (brand as string).charAt(0)}</span>
                 <span className="d-lg-none">{brand}</span>
               </>
             ) : (

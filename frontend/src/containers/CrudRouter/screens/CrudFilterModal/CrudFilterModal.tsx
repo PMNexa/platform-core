@@ -101,12 +101,12 @@ function CrudFilterModal({ schema, request, conditions, onApply, onClose }: Crud
     for (const endpoint of endpoints) {
       if (requested.current.has(endpoint)) continue;
       requested.current.add(endpoint);
-      fetchRelationOptions(endpoint, request)
+      fetchRelationOptions(endpoint, request, locale)
         .then((options) => setOptionsByEndpoint((prev) => ({ ...prev, [endpoint]: options })))
         // A relation that fails to load keeps its "Loading…" select; its "is empty" operators still work.
         .catch(() => {});
     }
-  }, [endpoints, request]);
+  }, [endpoints, request, locale]);
 
   function update(index: number, patch: Partial<FilterCondition>) {
     setDraft((prev) => prev.map((condition, i) => (i === index ? { ...condition, ...patch } : condition)));

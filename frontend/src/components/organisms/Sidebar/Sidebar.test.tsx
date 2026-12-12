@@ -9,6 +9,17 @@ const NAV_ITEMS = [
 ];
 
 describe("Sidebar", () => {
+  it("shows an item's badge (count) after its label, in a group too; 0 shows none", () => {
+    const items = [
+      { label: "Inbox", to: "/inbox", badge: 3 },
+      { label: "Pipeline", children: [{ label: "Errors", to: "/errors", badge: 2 }, { label: "Runs", to: "/runs", badge: 0 }] },
+    ];
+    render(<Sidebar brand="GoalNexa" navItems={items} currentPath="/" linkComponent={DefaultLink} />);
+    expect(screen.getByRole("link", { name: "Inbox 3" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Errors 2" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Runs" })).toBeInTheDocument();
+  });
+
   it("renders every nav item", () => {
     render(<Sidebar brand="GoalNexa" navItems={NAV_ITEMS} currentPath="/orgs" linkComponent={DefaultLink} />);
     expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
@@ -19,6 +30,23 @@ describe("Sidebar", () => {
     render(<Sidebar brand="GoalNexa" navItems={NAV_ITEMS} currentPath="/orgs" linkComponent={DefaultLink} />);
     expect(screen.getByRole("link", { name: "Organizations" }).closest("li")).toHaveClass("active");
     expect(screen.getByRole("link", { name: "Home" }).closest("li")).not.toHaveClass("active");
+  });
+
+  // menu demo has "/overview" and "/overview/shipping?source=SHIP"; both used to light up on
+  // /overview/shipping (prefix match, query never matched). Only the most specific link is active now.
+  it("marks only the most specific matching link active, ignoring the link's query", () => {
+    const items = [
+      { label: "Overview", to: "/overview" },
+      { label: "Freight", to: "/overview/shipping?source=SHIP" },
+    ];
+    const { rerender } = render(
+      <Sidebar brand="GoalNexa" navItems={items} currentPath="/overview/shipping" linkComponent={DefaultLink} />,
+    );
+    expect(screen.getByRole("link", { name: "Freight" }).closest("li")).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "Overview" }).closest("li")).not.toHaveClass("active");
+    rerender(<Sidebar brand="GoalNexa" navItems={items} currentPath="/overview/news" linkComponent={DefaultLink} />);
+    expect(screen.getByRole("link", { name: "Overview" }).closest("li")).toHaveClass("active");
+    expect(screen.getByRole("link", { name: "Freight" }).closest("li")).not.toHaveClass("active");
   });
 
   it("folds to Tabler's icon rail: first-letter fallback icon + label tooltip", () => {

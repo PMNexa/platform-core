@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createBaseApi } from "../../lib/baseApi";
 import type { BaseApi } from "../../lib/baseApi";
+import CrudCellsProvider from "../../lib/CrudCellsProvider";
 import type { Schema } from "../../lib/schema";
 import CrudListScreen from "./CrudListScreen";
 
@@ -184,6 +185,36 @@ describe("CrudListScreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Delete Acme" }));
     expect(api.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("CrudListScreen + CrudCellsProvider", () => {
+  // Host draws a cell itself for some rows; `undefined` keeps the schema default. Keyed by resource, so another
+  // resource's list is untouched.
+  const CELLS = {
+    orgs: { name: (row: Record<string, unknown>) => (row.id === 2 ? <strong>Special {String(row.name)}</strong> : undefined) },
+  };
+
+  it("uses the host's renderer where it returns something, the default elsewhere", async () => {
+    mockApi({
+      list: vi.fn().mockResolvedValue({
+        items: [{ id: 1, name: "Acme" }, { id: 2, name: "Beta" }], total: 2, page: 1, page_size: 25,
+      }),
+    });
+    render(<CrudCellsProvider cells={CELLS}><CrudListScreen {...PROPS} /></CrudCellsProvider>);
+    expect(await screen.findByText("Special Beta")).toBeInTheDocument();
+    expect(screen.getByText("Special Beta").tagName).toBe("STRONG");
+    expect(screen.getByText("Acme")).toBeInTheDocument();
+  });
+
+  it("leaves other resources' lists alone", async () => {
+    mockApi({
+      endpoint: "/api/v1/teams",
+      list: vi.fn().mockResolvedValue({ items: [{ id: 2, name: "Beta" }], total: 1, page: 1, page_size: 25 }),
+    });
+    render(<CrudCellsProvider cells={CELLS}><CrudListScreen baseUrl="/api/v1/teams" accessToken="token" /></CrudCellsProvider>);
+    expect(await screen.findByText("Beta")).toBeInTheDocument();
+    expect(screen.queryByText("Special Beta")).not.toBeInTheDocument();
   });
 });
 

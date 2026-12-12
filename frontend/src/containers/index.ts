@@ -11,3 +11,5 @@
 
 export * from "./DataTable";
 export * from "./CrudRouter";
+export { ResourceTable, resolveColumns, withFixedFilters } from "./ResourceTable";
+export type { FixedFilters, ResourceTableColumn, ResourceTableProps } from "./ResourceTable";

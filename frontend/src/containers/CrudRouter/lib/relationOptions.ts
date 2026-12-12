@@ -1,19 +1,41 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DataTablePage } from "../../DataTable";
 import type { BaseApiRequest } from "./baseApi";
-import type { SchemaField } from "./schema";
+import { useLocale, type Locale } from "../../../i18n";
+import { formatFieldValue } from "./format";
+import type { Schema, SchemaField } from "./schema";
 import { loadSchema } from "./schemaCache";
 import type { CrudField, CrudFieldOption } from "./types";
 
 /**
+ * A schema's `display_field` as its own field (so `rowLabel` can format the
+ * value by type), or just its name when the schema doesn't list it.
+ */
+export type DisplayField = string | SchemaField;
+
+/** `schema.display_field` as the field itself when `schema.fields` has it (see `DisplayField`). */
+export function displayFieldOf(schema: Pick<Schema, "display_field" | "fields"> | null | undefined): DisplayField | undefined {
+  const name = schema?.display_field;
+  if (!name) return undefined;
+  return schema.fields?.find((field) => field.name === name) ?? name;
+}
+
+/**
  * A row's display label: its schema's `display_field` value (see
  * `core_api.viewsets._display_field` - chosen server-side, per resource),
- * or the row's id if that's empty or unknown.
+ * or the row's id if that's empty or unknown. Given the field itself
+ * (`displayFieldOf`), the value is formatted like a Details cell
+ * (`formatFieldValue`: a datetime in the browser's locale, a choice by its
+ * label), not shown raw - a fetch run named by its `started_at` reads
+ * "2 Dec 2026, 15:27", not "2026-12-02T15:27:00.937218+07:00" - in the UI
+ * language (`locale`, default the current one), so a boolean display
+ * field reads "Có" / "Không" in Vietnamese.
  */
-export function rowLabel(row: Record<string, unknown>, displayField?: string): string {
-  const value = displayField ? row[displayField] : undefined;
-  if (value != null && value !== "") return String(value);
-  return String(row.id);
+export function rowLabel(row: Record<string, unknown>, displayField?: DisplayField, locale?: Locale): string {
+  const name = typeof displayField === "string" ? displayField : displayField?.name;
+  const value = name ? row[name] : undefined;
+  if (value == null || value === "") return String(row.id);
+  return typeof displayField === "object" ? formatFieldValue(displayField, value, locale) : String(value);
 }
 
 /**
@@ -24,14 +46,18 @@ export function rowLabel(row: Record<string, unknown>, displayField?: string): s
  * a `CrudField.options` list. Capped at `EnvelopePageNumberPagination`'s
  * own `max_page_size` (100, see core_api/pagination.py) - a relation
  * with more rows than that has no picker UI yet beyond "the first 100",
- * a known gap, not solved here.
+ * a known gap, not solved here. `locale` as for `rowLabel`.
  */
-export async function fetchRelationOptions(endpoint: string, request: BaseApiRequest): Promise<CrudFieldOption[]> {
+export async function fetchRelationOptions(
+  endpoint: string,
+  request: BaseApiRequest,
+  locale?: Locale,
+): Promise<CrudFieldOption[]> {
   const [schema, page] = await Promise.all([
     loadSchema(endpoint, request),
     request<DataTablePage<Record<string, unknown>>>(`${endpoint}?page_size=100`),
   ]);
-  return page.items.map((row) => ({ value: String(row.id), label: rowLabel(row, schema.display_field) }));
+  return page.items.map((row) => ({ value: String(row.id), label: rowLabel(row, displayFieldOf(schema), locale) }));
 }
 
 /**
@@ -45,6 +71,7 @@ export async function fetchRelationOptions(endpoint: string, request: BaseApiReq
  * registered endpoint - see `schemaFields.ts`) passes through untouched.
  */
 export function useRelationFields<T>(baseFields: CrudField<T>[], request: BaseApiRequest): CrudField<T>[] {
+  const locale = useLocale();
   const [optionsByEndpoint, setOptionsByEndpoint] = useState<Record<string, CrudFieldOption[]>>({});
   const endpoints = useMemo(
     () => Array.from(new Set(baseFields.map((field) => field.relatedEndpoint).filter((value): value is string => Boolean(value)))),
@@ -54,7 +81,7 @@ export function useRelationFields<T>(baseFields: CrudField<T>[], request: BaseAp
   useEffect(() => {
     let cancelled = false;
     for (const endpoint of endpoints) {
-      fetchRelationOptions(endpoint, request)
+      fetchRelationOptions(endpoint, request, locale)
         .then((options) => {
           if (!cancelled) setOptionsByEndpoint((prev) => ({ ...prev, [endpoint]: options }));
         })
@@ -67,7 +94,7 @@ export function useRelationFields<T>(baseFields: CrudField<T>[], request: BaseAp
     return () => {
       cancelled = true;
     };
-  }, [endpoints, request]);
+  }, [endpoints, request, locale]);
 
   return useMemo(
     () => baseFields.map((field) => (field.relatedEndpoint ? { ...field, options: optionsByEndpoint[field.relatedEndpoint] ?? field.options } : field)),
@@ -81,8 +108,8 @@ export function useRelationFields<T>(baseFields: CrudField<T>[], request: BaseAp
  * `createSchemaColumns`). Fills in as each schema resolves; a failed one
  * stays missing, so its cells fall back to the id.
  */
-export function useRelatedDisplayFields(fields: SchemaField[], request: BaseApiRequest): Record<string, string | undefined> {
-  const [displayFields, setDisplayFields] = useState<Record<string, string | undefined>>({});
+export function useRelatedDisplayFields(fields: SchemaField[], request: BaseApiRequest): Record<string, DisplayField | undefined> {
+  const [displayFields, setDisplayFields] = useState<Record<string, DisplayField | undefined>>({});
   const endpoints = useMemo(
     () => Array.from(new Set(fields.map((field) => field.related_endpoint).filter((value): value is string => Boolean(value)))),
     [fields],
@@ -93,7 +120,7 @@ export function useRelatedDisplayFields(fields: SchemaField[], request: BaseApiR
     for (const endpoint of endpoints) {
       loadSchema(endpoint, request)
         .then((schema) => {
-          if (!cancelled) setDisplayFields((prev) => ({ ...prev, [endpoint]: schema.display_field }));
+          if (!cancelled) setDisplayFields((prev) => ({ ...prev, [endpoint]: displayFieldOf(schema) }));
         })
         .catch(() => {});
     }
@@ -119,6 +146,7 @@ export function useBareRelationLabels(
   fields: SchemaField[],
   request: BaseApiRequest,
 ): [Record<string, string>, (rows: readonly unknown[]) => void] {
+  const locale = useLocale();
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [rows, setRows] = useState<readonly unknown[]>([]);
   const missing = useMemo(() => {
@@ -150,7 +178,7 @@ export function useBareRelationLabels(
             const next = { ...prev };
             // An id the caller can't see stays unlabelled (and isn't asked for again).
             for (const id of ids) next[`${endpoint}/${id}`] = id;
-            for (const row of page.items) next[`${endpoint}/${String(row.id)}`] = rowLabel(row, schema.display_field);
+            for (const row of page.items) next[`${endpoint}/${String(row.id)}`] = rowLabel(row, displayFieldOf(schema), locale);
             return next;
           });
         })
@@ -160,7 +188,7 @@ export function useBareRelationLabels(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `missingKey` stands for `missing`
-  }, [missingKey, request]);
+  }, [missingKey, request, locale]);
 
   return [labels, setRows];
 }

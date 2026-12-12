@@ -20,6 +20,11 @@ from core_api.system import get_setting, public_url
 
 CLICK_SALT = "platform_lifecycle.click"
 
+# Email clients don't read the app's CSS variables, so the colours are written out (Tabler
+# primary / body text). A host with its own theme can override these module constants.
+BUTTON_BG = "#066fd1"
+TEXT = "#1d273b"
+
 
 def absolute(path_or_url: str) -> str:
     return path_or_url if "://" in path_or_url else public_url(path_or_url)
@@ -72,8 +77,8 @@ def render(message: Message, first_name: str, campaign: str, send_id=None) -> tu
     if button:
         html.append(
             '<p style="margin:24px 0"><a href="{}" style="display:inline-block;padding:10px 18px;'
-            'background:#066fd1;color:#ffffff;text-decoration:none;border-radius:4px;font-weight:600">{}</a></p>'
-            .format(escape(button[1]), escape(button[0]))
+            'background:{};color:#ffffff;text-decoration:none;border-radius:4px;font-weight:600">{}</a></p>'
+            .format(escape(button[1]), BUTTON_BG, escape(button[0]))
         )
     html += [p.format(urlize(escape(line)).replace("\n", "<br>")) for line in message.after]
     if sender:
@@ -81,7 +86,7 @@ def render(message: Message, first_name: str, campaign: str, send_id=None) -> tu
     html_body = (
         '<!doctype html><html><body style="margin:0;padding:24px;background:#ffffff">'
         '<div style="max-width:560px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\','
-        'Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1d273b">'
+        f'Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:{TEXT}">'
         + "".join(html)
         + "</div></body></html>"
     )

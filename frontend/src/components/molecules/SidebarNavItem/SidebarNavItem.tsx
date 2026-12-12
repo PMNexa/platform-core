@@ -15,6 +15,7 @@ function SidebarNavItem({ item, active, linkComponent: Link, folded = false }: S
       <Link to={item.to} className="nav-link">
         {icon && <span className="nav-link-icon">{icon}</span>}
         <span className="nav-link-title">{item.label}</span>
+        {item.badge ? <span className="badge bg-red text-red-fg ms-auto">{item.badge}</span> : null}
       </Link>
     </li>
   );

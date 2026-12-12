@@ -13,6 +13,8 @@ export interface DashboardLayoutProps {
   linkComponent?: LinkComponent;
   /** The app's name or logo at the top of the sidebar - the host's identity, so no default (a string folds to its initial with the sidebar; a node is shown as-is). */
   brand: ReactNode;
+  /** Folded desktop sidebar only: shown instead of `brand` (see Sidebar). */
+  brandMark?: ReactNode;
   user?: AppShellUser | null;
   onLogout?: () => void;
   /** The header's user dropdown entries, above "Log out" - e.g. switch organization, account links. */
@@ -113,6 +115,7 @@ function DashboardLayout({
   currentPath,
   linkComponent = DefaultLink,
   brand,
+  brandMark,
   user,
   onLogout,
   userMenu,
@@ -128,6 +131,7 @@ function DashboardLayout({
     <div className="page" style={{ "--tblr-sidebar-width": sidebarWidth } as CSSProperties}>
       <Sidebar
         brand={brand}
+        brandMark={brandMark}
         navItems={navItems}
         currentPath={currentPath}
         linkComponent={linkComponent}

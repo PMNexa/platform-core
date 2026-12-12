@@ -92,6 +92,8 @@ export default defineMessages({
     download: "Download",
     downloading: "Downloading…",
     currentFile: "Current file: {name}. Choose another to replace it.",
+    // The API is still down after the retries (a deploy) - `errorMessage`. Same text as `UNAVAILABLE_MESSAGE`.
+    unavailable: "The server is restarting (a new version is being deployed). Please try again in a minute.",
   },
   vi: {
     loading: "Đang tải…",
@@ -173,5 +175,6 @@ export default defineMessages({
     download: "Tải xuống",
     downloading: "Đang tải xuống…",
     currentFile: "Tệp hiện tại: {name}. Chọn tệp khác để thay thế.",
+    unavailable: "Máy chủ đang khởi động lại (đang triển khai bản mới). Vui lòng thử lại sau một phút.",
   },
 });

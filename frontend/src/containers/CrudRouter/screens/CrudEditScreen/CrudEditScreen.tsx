@@ -12,7 +12,7 @@ import { useCrudForm } from "../../lib/useCrudForm";
 import { useT } from "../../../../i18n";
 import CrudFormFields from "../CrudFormFields";
 import messages from "../../messages";
-import { fieldErrorsOf, formErrorMessage } from "../../lib/requestError";
+import { errorMessage, fieldErrorsOf, formErrorMessage } from "../../lib/requestError";
 
 export interface CrudEditScreenProps<T> {
   /** The resource's own base URL, e.g. `"/api/v1/goals"` - see `CrudListScreen`'s own docstring on `baseApi` being built internally from this plus `accessToken`. */
@@ -161,7 +161,7 @@ function CrudEditForm<T>({ baseApi, schema, request, id, onUpdated, onDeleted, f
       <Card>
         <CardBody>
           <Alert variant="danger" className="mb-0">
-            {loadError.message}
+            {errorMessage(loadError, t.locale)}
           </Alert>
         </CardBody>
       </Card>
@@ -174,7 +174,7 @@ function CrudEditForm<T>({ baseApi, schema, request, id, onUpdated, onDeleted, f
           <CrudFormFields fields={fields} values={form.values} onChange={form.setValue} errors={fieldErrorsOf(form.error)} layout={formLayout ?? schema.form_layout} />
           {form.error && (
             <Alert variant="danger" className="mb-0">
-              {formErrorMessage(form.error, fields)}
+              {formErrorMessage(form.error, fields, t.locale)}
             </Alert>
           )}
         </CardBody>

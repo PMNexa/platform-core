@@ -388,7 +388,7 @@ class BaseViewSet(ModelViewSet):
         "show_if": {"field", "in"?|"not_in"?}}]}` sections. Fields it doesn't
         name still show, after it.
 
-        Besides `fields`: `label`/`label_plural` (the model's
+        Besides `fields`: `label`/`label_plural` (the serializer Meta's, else the model's
         `verbose_name`/`verbose_name_plural`), `display_field` (the field
         that names a row - see `_display_field`) and `searchable` (whether
         `?q=` does anything here, i.e. the viewset has `search_fields`).
@@ -425,8 +425,12 @@ class BaseViewSet(ModelViewSet):
             **({"form_layout": tr_texts(form_layout)} if form_layout else {}),
             # Resource-level description, so a generic UI never has
             # to guess names from a URL or a row's shape.
-            "label": tr(model._meta.verbose_name),
-            "label_plural": tr(model._meta.verbose_name_plural),
+            # A serializer's `Meta.label` / `Meta.label_plural` win over
+            # the model's (English) verbose names: the app names a
+            # resource in its own language without a migration or
+            # touching the RBAC catalog (which reads the model).
+            "label": tr(getattr(serializer.Meta, "label", None) or model._meta.verbose_name),
+            "label_plural": tr(getattr(serializer.Meta, "label_plural", None) or model._meta.verbose_name_plural),
             "display_field": _display_field(serializer, fields, model),
             "searchable": bool(getattr(self, "search_fields", None)),
             "fields": [

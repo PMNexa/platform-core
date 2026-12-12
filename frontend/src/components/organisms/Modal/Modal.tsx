@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useT } from "../../../i18n";
 import messages from "../../messages";
 
-export type ModalSize = "sm" | "md" | "lg";
+export type ModalSize = "sm" | "md" | "lg" | "xl";
 
 export interface ModalProps {
   /** Render nothing when false - the host owns open/closed state. */
@@ -64,7 +64,7 @@ function Modal({ open, title, onClose, children, footer, size = "md" }: ModalPro
 
   if (!open) return null;
 
-  const sizeClass = size === "sm" ? " modal-sm" : size === "lg" ? " modal-lg" : "";
+  const sizeClass = size === "sm" ? " modal-sm" : size === "lg" ? " modal-lg" : size === "xl" ? " modal-xl" : "";
   return createPortal(
     <>
       <div

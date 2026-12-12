@@ -40,6 +40,8 @@ export interface DataTableColumn<T> {
   /** The cell's hover tooltip - defaults to the rendered text when it's a long string. */
   title?: (row: T) => string | undefined;
   className?: string;
+  /** `"end"` right-aligns the header and the cells (`.text-end`) - numbers, so digits line up. */
+  align?: "start" | "end";
 }
 
 export interface DataTableConfig<T> {

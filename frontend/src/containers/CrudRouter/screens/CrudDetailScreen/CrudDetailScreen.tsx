@@ -11,12 +11,13 @@ import type { LinkComponent } from "../../../../components/types";
 import type { FormLayout } from "../../lib/types";
 import type { DataTablePage } from "../../../DataTable";
 import { createBaseApi } from "../../lib/baseApi";
+import { useCrudCells } from "../../lib/crudCells";
 import { pickFieldValues } from "../../lib/fields";
 import type { BaseApi, BaseApiRequest } from "../../lib/baseApi";
 import { formatFieldValue } from "../../lib/format";
 import { layoutOrder, recordMatches } from "../../lib/formLayout";
 import { createCrudPaths } from "../../lib/paths";
-import { rowLabel, useRelationFields } from "../../lib/relationOptions";
+import { displayFieldOf, rowLabel, useRelationFields } from "../../lib/relationOptions";
 import { createRequest } from "../../lib/request";
 import { canDo, type Schema, type SchemaField } from "../../lib/schema";
 import { loadSchema } from "../../lib/schemaCache";
@@ -27,7 +28,7 @@ import { useLocale, useT } from "../../../../i18n";
 import CrudRelationSection from "../CrudRelationSection";
 import messages from "../../messages";
 import ListValue from "./ListValue";
-import { fieldErrorsOf, formErrorMessage } from "../../lib/requestError";
+import { errorMessage, fieldErrorsOf, formErrorMessage } from "../../lib/requestError";
 
 type Row = Record<string, unknown>;
 
@@ -86,6 +87,10 @@ export interface CrudDetailScreenProps {
  *   with its row count (`?filter{back}=<id>&page_size=1`'s
  *   `total`), and the active one's `CrudRelationSection` (in-place CRUD
  *   for `one_to_many`, link/unlink for `many_to_many`).
+ *
+ * A host's `CrudCellsProvider` renderer for this resource and field (the
+ * same one the list uses) draws that field's value in the "Details" tab;
+ * `undefined` from it keeps the default below.
  */
 function CrudDetailScreen({ baseUrl, accessToken, ...rest }: CrudDetailScreenProps) {
   const request = useMemo(() => createRequest(accessToken), [accessToken]);
@@ -161,7 +166,7 @@ function FileValue({ name, download }: { name: string; download: () => Promise<B
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (thrown) {
-      setError(thrown instanceof Error ? thrown.message : String(thrown));
+      setError(errorMessage(thrown, t.locale));
     } finally {
       setBusy(false);
     }
@@ -192,6 +197,7 @@ function CrudDetailView({ baseApi, schema, request, id, basePath, linkComponent,
   const locale = useLocale();
   const Link = linkComponent ?? DefaultLink;
   const paths = createCrudPaths(basePath ?? lastSegment(baseApi.endpoint));
+  const cells = useCrudCells(lastSegment(baseApi.endpoint));
   const [record, setRecord] = useState<Row | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -231,16 +237,16 @@ function CrudDetailView({ baseApi, schema, request, id, basePath, linkComponent,
       await baseApi.remove(id);
       onDeleted?.();
     } catch (thrown) {
-      window.alert(thrown instanceof Error ? thrown.message : String(thrown));
+      window.alert(errorMessage(thrown, t.locale));
     } finally {
       setDeleting(false);
     }
   }
 
-  if (loadError) return <Message error={loadError} />;
+  if (loadError) return <Message error={new Error(errorMessage(loadError, t.locale))} />;
   if (!record) return <Message />;
 
-  const title = rowLabel(record, schema.display_field);
+  const title = rowLabel(record, displayFieldOf(schema), locale);
 
   // The form layout's order and show-when rules apply here too: what the
   // form wouldn't show for this record (e.g. a setting's unused parts) isn't
@@ -260,6 +266,11 @@ function CrudDetailView({ baseApi, schema, request, id, basePath, linkComponent,
     : detailFields;
 
   function renderValue(field: SchemaField): ReactNode {
+    const own = record ? cells[field.name]?.(record) : undefined;
+    return own === undefined ? renderDefault(field) : own;
+  }
+
+  function renderDefault(field: SchemaField): ReactNode {
     const value = record?.[field.name];
     if (value == null || value === "") return <span className="text-secondary">—</span>;
     if (field.choices?.length)
@@ -451,7 +462,7 @@ function DetailEditForm({
         <CrudFormFields fields={fields} values={form.values} onChange={form.setValue} errors={fieldErrorsOf(form.error)} layout={layout} />
         {form.error && (
           <Alert variant="danger" className="mb-0">
-            {formErrorMessage(form.error, fields)}
+            {formErrorMessage(form.error, fields, t.locale)}
           </Alert>
         )}
       </CardBody>
@@ -474,6 +485,7 @@ function DetailEditForm({
  * record loads. A failed lookup just leaves the bare id showing.
  */
 function useRelationLabels(fields: SchemaField[], record: Row | null, request: BaseApiRequest): Record<string, string> {
+  const locale = useLocale();
   const [labels, setLabels] = useState<Record<string, string>>({});
   const keys = useMemo(() => {
     if (!record) return [];
@@ -491,14 +503,14 @@ function useRelationLabels(fields: SchemaField[], record: Row | null, request: B
     for (const [key, endpoint] of keys) {
       Promise.all([loadSchema(endpoint, request), request<Row>(key)])
         .then(([schema, row]) => {
-          if (!cancelled) setLabels((prev) => ({ ...prev, [key]: rowLabel(row, schema.display_field) }));
+          if (!cancelled) setLabels((prev) => ({ ...prev, [key]: rowLabel(row, displayFieldOf(schema), locale) }));
         })
         .catch(() => {});
     }
     return () => {
       cancelled = true;
     };
-  }, [keys, request]);
+  }, [keys, request, locale]);
 
   return labels;
 }

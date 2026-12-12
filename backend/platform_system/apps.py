@@ -17,6 +17,7 @@ class PlatformSystemConfig(AppConfig):
             STRING,
             TEXT,
             SettingDef,
+            app_name,
             register_export_provider,
             register_setting,
             user_removed,
@@ -30,7 +31,7 @@ class PlatformSystemConfig(AppConfig):
         register_builtins()
 
         register_setting(SettingDef(
-            "email.from_name", "Sender name", STRING, default="GoalNexa", group="Email",
+            "email.from_name", "Sender name", STRING, default=app_name(), group="Email",
             help="The name emails come from; the address itself is EMAIL_FROM.",
         ))
         register_setting(SettingDef(

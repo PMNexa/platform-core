@@ -6,6 +6,8 @@ export interface NavItem {
   icon?: ReactNode;
   /** The permission codename needed to open it (e.g. `"orgs.view"`) - metadata for the HOST to filter on (e.g. platform-auth's `filterNavByPermissions`); AppShell itself renders every item it's given. */
   permission?: string;
+  /** A small count shown after the label (e.g. unread / open items); empty or 0 hides it. */
+  badge?: string | number;
 }
 
 /** A collapsible sidebar group - a heading (label + icon) over its own links. Its open/closed state is remembered per browser, keyed by `label`. */
