@@ -9,7 +9,7 @@ import Modal from "../../../../components/organisms/Modal";
 import type { DataTablePage } from "../../../DataTable";
 import type { BaseApi, BaseApiRequest } from "../../lib/baseApi";
 import { pickFieldValues } from "../../lib/fields";
-import { rowLabel, useRelationFields } from "../../lib/relationOptions";
+import { displayFieldOf, rowLabel, useRelationFields } from "../../lib/relationOptions";
 import type { Schema, SchemaField } from "../../lib/schema";
 import { loadSchema } from "../../lib/schemaCache";
 import { createSchemaFields } from "../../lib/schemaFields";
@@ -148,7 +148,7 @@ function CrudLinkModalBody({ relation, parentApi, parentId, request, onLinked, o
               const id = String(row.id);
               return (
                 <div key={id} className="list-group-item py-1 px-0">
-                  <FormCheck label={rowLabel(row, relatedSchema?.display_field)} checked={selected.has(id)} onChange={() => toggle(id)} className="mb-0" />
+                  <FormCheck label={rowLabel(row, displayFieldOf(relatedSchema), t.locale)} checked={selected.has(id)} onChange={() => toggle(id)} className="mb-0" />
                 </div>
               );
             })}
@@ -166,7 +166,7 @@ function CrudLinkModalBody({ relation, parentApi, parentId, request, onLinked, o
         )}
         {form.error && (
           <Alert variant="danger" className="mb-0">
-            {formErrorMessage(form.error, throughFields)}
+            {formErrorMessage(form.error, throughFields, t.locale)}
           </Alert>
         )}
       </form>

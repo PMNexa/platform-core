@@ -11,7 +11,8 @@ import type { LinkComponent } from "../../../../components/types";
 import { ColumnPicker, DataTable, useDataTable } from "../../../DataTable";
 import type { DataTableColumn } from "../../../DataTable";
 import { createBaseApi } from "../../lib/baseApi";
-import { rowLabel, useBareRelationLabels, useRelatedDisplayFields } from "../../lib/relationOptions";
+import { errorMessage } from "../../lib/requestError";
+import { displayFieldOf, rowLabel, useBareRelationLabels, useRelatedDisplayFields } from "../../lib/relationOptions";
 import type { BaseApi, BaseApiRequest } from "../../lib/baseApi";
 import { canDo, type Schema, type SchemaField } from "../../lib/schema";
 import { createSchemaColumns, toOneRelationFields, withRelationIncludes } from "../../lib/schemaColumns";
@@ -164,7 +165,7 @@ function CrudRelationTable({
       else await relatedApi.remove(id);
       changed();
     } catch (thrown) {
-      window.alert(thrown instanceof Error ? thrown.message : String(thrown));
+      window.alert(errorMessage(thrown, t.locale));
     } finally {
       setBusyId(null);
     }
@@ -214,7 +215,7 @@ function CrudRelationTable({
       clamp: false,
       render: (row) => {
         const id = rowKey(row);
-        const name = rowLabel(row, schema.display_field);
+        const name = rowLabel(row, displayFieldOf(schema), locale);
         return (
           <div className="d-flex gap-1 justify-content-end text-nowrap">
             {relatedDetailPath && (

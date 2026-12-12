@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DataTableColumn, DataTablePage } from "./types";
+import type { DataTableColumn, DataTableFetcher, DataTablePage } from "./types";
 import { useDataTable } from "./useDataTable";
 
 interface Row {
@@ -105,7 +105,7 @@ describe("useDataTable", () => {
 
 describe("useDataTable persistKey", () => {
   const KEY = "platform-core:test-table";
-  const config = (fetcher: ReturnType<typeof vi.fn>, extra = {}) => ({
+  const config = (fetcher: DataTableFetcher<Row>, extra = {}) => ({
     endpoint: "/api/v1/orgs",
     columns: COLUMNS,
     rowKey: (r: Row) => r.id,

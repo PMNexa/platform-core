@@ -8,6 +8,8 @@ from tests.testapp.models import Book, Club, Shelf, Tag
 class ShelfSerializer(BaseSerializer):
     class Meta:
         model = Shelf
+        label = "kệ"
+        label_plural = "các kệ"
 
 
 class TagSerializer(BaseSerializer):

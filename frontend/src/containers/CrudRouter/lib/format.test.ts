@@ -58,3 +58,25 @@ const segments = field({
   },
 });
 
+
+describe("formatFieldValue in another language", () => {
+  const vi = "vi" as const;
+
+  it("shows a boolean in Vietnamese", () => {
+    expect(formatFieldValue(field({ type: "boolean" }), true, vi)).toBe("Có");
+    expect(formatFieldValue(field({ type: "boolean" }), false, vi)).toBe("Không");
+  });
+
+  it("shows a boolean inside a structured value in Vietnamese", () => {
+    expect(formatFieldValue(field({ type: "object" as never }), { in_period: true }, vi)).toBe("In period: Có");
+  });
+
+  it("counts a list of objects in Vietnamese", () => {
+    const list = field({ type: "list", items: { type: "object", fields: [field({ name: "n", type: "number" })] } });
+    expect(formatFieldValue(list, [{ n: 1 }, { n: 2 }, { n: 3 }], vi)).toBe("3 mục");
+  });
+
+  it("keeps English by default", () => {
+    expect(formatFieldValue(field({ type: "boolean" }), true)).toBe("Yes");
+  });
+});

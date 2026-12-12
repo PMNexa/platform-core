@@ -16,11 +16,13 @@ Plain module, no Django imports - safe to call from settings.py.
 from urllib.parse import parse_qs, unquote, urlsplit
 
 
-def email_settings(url: str | None, from_email: str | None = None) -> dict:
+def email_settings(url: str | None, from_email: str | None = None, app_name: str = "GoalNexa") -> dict:
+    """`app_name` names the fallback sender when `from_email` is unset -
+    pass the host's `APP_NAME`."""
     result = {
         "EMAIL_CONFIGURED": False,
         "EMAIL_BACKEND": "django.core.mail.backends.dummy.EmailBackend",
-        "DEFAULT_FROM_EMAIL": from_email or "GoalNexa <noreply@localhost>",
+        "DEFAULT_FROM_EMAIL": from_email or f"{app_name} <noreply@localhost>",
         "EMAIL_TIMEOUT": 10,
     }
     if not url:

@@ -11,7 +11,7 @@ import { useCrudForm } from "../../lib/useCrudForm";
 import { useT } from "../../../../i18n";
 import CrudFormFields from "../CrudFormFields";
 import messages from "../../messages";
-import { fieldErrorsOf, formErrorMessage } from "../../lib/requestError";
+import { errorMessage, fieldErrorsOf, formErrorMessage } from "../../lib/requestError";
 
 type Row = Record<string, unknown>;
 
@@ -101,7 +101,7 @@ function CrudFormModalBody({ title, fields: baseFields, request, load, submitLab
       {loading && <Spinner />}
       {loadError && (
         <Alert variant="danger" className="mb-0">
-          {loadError.message}
+          {errorMessage(loadError, t.locale)}
         </Alert>
       )}
       {!loading && !loadError && (
@@ -109,7 +109,7 @@ function CrudFormModalBody({ title, fields: baseFields, request, load, submitLab
           <CrudFormFields fields={fields} values={form.values} onChange={form.setValue} errors={fieldErrorsOf(form.error)} layout={layout} />
           {form.error && (
             <Alert variant="danger" className="mb-0">
-              {formErrorMessage(form.error, fields)}
+              {formErrorMessage(form.error, fields, t.locale)}
             </Alert>
           )}
         </form>

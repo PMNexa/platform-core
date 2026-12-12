@@ -122,6 +122,11 @@ class SchemaResourceTests(TestCase):
         self.assertTrue(schema["searchable"])
         self.assertFalse(self.client.get("/tags/schema").json()["searchable"])
 
+    def test_serializer_meta_labels_win_over_model_verbose_names(self):
+        schema = self.client.get("/shelves/schema").json()
+        self.assertEqual(schema["label"], "kệ")
+        self.assertEqual(schema["label_plural"], "các kệ")
+
     def test_first_charfield(self):
         self.assertEqual(self.client.get("/shelves/schema").json()["display_field"], "name")
 

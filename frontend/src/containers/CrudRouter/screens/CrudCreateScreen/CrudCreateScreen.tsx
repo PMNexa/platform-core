@@ -114,7 +114,7 @@ function CrudCreateForm<T>({ baseApi, schema, request, onCreated, formLayout }: 
           <CrudFormFields fields={fields} values={form.values} onChange={form.setValue} errors={fieldErrorsOf(form.error)} layout={formLayout ?? schema.form_layout} />
           {form.error && (
             <Alert variant="danger" className="mb-0">
-              {formErrorMessage(form.error, fields)}
+              {formErrorMessage(form.error, fields, t.locale)}
             </Alert>
           )}
         </CardBody>

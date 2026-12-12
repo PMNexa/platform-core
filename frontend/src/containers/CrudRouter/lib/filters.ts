@@ -7,7 +7,8 @@ import type { Schema, SchemaField } from "./schema";
  * into `core_api.filters`' own `?filter{[-]field[.lookup]}=value` params
  * (see its docstring - exact match by default, `-` negates, `.isnull`
  * etc. as lookups). Which operators a field offers depends on its schema
- * type; `operatorsFor` is the one place that decides.
+ * type; `operatorsFor` is the one place that decides, labelled in the UI
+ * language (the CRUD catalog's `op*`).
  */
 export type FilterOperator = "contains" | "is" | "is_not" | "gt" | "gte" | "lt" | "lte" | "empty" | "not_empty";
 

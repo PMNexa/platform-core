@@ -31,9 +31,11 @@ function headerWithHint<T>(column: DataTableColumn<T>) {
   );
 }
 
-/** What to render where the rows would be when the page is empty - a caller that knows what the rows are says so (`CrudListScreen`: the resource's name, its "New" link). @default an `EmptyState` reading "No results." */
+/** What to render where the rows would be when the page is empty - a caller that knows what the rows are says so (`CrudListScreen`: the resource's name, its "New" link). @default an `EmptyState` reading "No results." (in the UI language) */
 interface DataTableEmpty {
   empty?: ReactNode;
+  /** The `<table>`'s caption, visually hidden - its accessible name (e.g. for `getByRole("table", { name })`). */
+  caption?: string;
 }
 
 export type DataTableProps<T> =
@@ -71,16 +73,16 @@ export type DataTableProps<T> =
  * not one `if` inside a single component's body.
  */
 function DataTable<T>(props: DataTableProps<T>) {
-  if (props.table) return <DataTableView table={props.table} bare empty={props.empty} />;
-  return <DataTableWithOwnState config={props.config} empty={props.empty} />;
+  if (props.table) return <DataTableView table={props.table} bare empty={props.empty} caption={props.caption} />;
+  return <DataTableWithOwnState config={props.config} empty={props.empty} caption={props.caption} />;
 }
 
-function DataTableWithOwnState<T>({ config, empty }: { config: DataTableConfig<T> } & DataTableEmpty) {
+function DataTableWithOwnState<T>({ config, empty, caption }: { config: DataTableConfig<T> } & DataTableEmpty) {
   const table = useDataTable(config);
-  return <DataTableView table={table} empty={empty} />;
+  return <DataTableView table={table} empty={empty} caption={caption} />;
 }
 
-function DataTableView<T>({ table, bare = false, empty }: { table: DataTableState<T>; bare?: boolean } & DataTableEmpty) {
+function DataTableView<T>({ table, bare = false, empty, caption }: { table: DataTableState<T>; bare?: boolean } & DataTableEmpty) {
   const t = useT(messages);
   return (
     <div>
@@ -108,13 +110,14 @@ function DataTableView<T>({ table, bare = false, empty }: { table: DataTableStat
       )}
 
       {table.visibleColumns.length > 0 && (
-        <Table responsive vcenter>
+        <Table responsive vcenter caption={caption ? <span className="visually-hidden">{caption}</span> : undefined}>
           <TableHead>
             <TableRow>
               {table.visibleColumns.map((column) =>
                 column.sortable ? (
                   <TableHeaderCell
                     key={column.key}
+                    className={column.align === "end" ? "text-end" : undefined}
                     sort={sortDirectionForColumn(table.sort, column)}
                     onSort={() => table.toggleSort(column)}
                     sortKey={column.sortKey ?? column.key}
@@ -122,7 +125,9 @@ function DataTableView<T>({ table, bare = false, empty }: { table: DataTableStat
                     {headerWithHint(column)}
                   </TableHeaderCell>
                 ) : (
-                  <TableHeaderCell key={column.key}>{headerWithHint(column)}</TableHeaderCell>
+                  <TableHeaderCell key={column.key} className={column.align === "end" ? "text-end" : undefined}>
+                    {headerWithHint(column)}
+                  </TableHeaderCell>
                 ),
               )}
             </TableRow>
@@ -139,7 +144,7 @@ function DataTableView<T>({ table, bare = false, empty }: { table: DataTableStat
                       truncate={column.truncate}
                       clamp={clamp}
                       title={cellTitle(column.title ? column.title(row) : content)}
-                      className={column.className}
+                      className={[column.className, column.align === "end" && "text-end"].filter(Boolean).join(" ") || undefined}
                     >
                       {content}
                     </TableCell>

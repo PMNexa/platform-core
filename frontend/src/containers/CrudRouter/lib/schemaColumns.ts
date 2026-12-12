@@ -1,7 +1,7 @@
 import type { Locale } from "../../../i18n";
 import type { DataTableColumn } from "../../DataTable";
 import { countLabel, formatFieldValue } from "./format";
-import { rowLabel } from "./relationOptions";
+import { type DisplayField, rowLabel } from "./relationOptions";
 import type { Schema, SchemaField } from "./schema";
 
 function isDisplayable(field: SchemaField): boolean {
@@ -34,8 +34,8 @@ export function withRelationIncludes(endpoint: string, schema: Schema, skip: str
 }
 
 /** A relation cell's value: a sideloaded row shows its `display_field` (falling back to its id), a bare id its label from `bareLabels` if known, else as is. */
-function relationValue(value: unknown, displayField?: string, bareLabel?: string): string {
-  if (value && typeof value === "object") return rowLabel(value as Record<string, unknown>, displayField);
+function relationValue(value: unknown, displayField: DisplayField | undefined, bareLabel: string | undefined, locale?: Locale): string {
+  if (value && typeof value === "object") return rowLabel(value as Record<string, unknown>, displayField, locale);
   return value == null || value === "" ? "—" : (bareLabel ?? String(value));
 }
 
@@ -52,7 +52,7 @@ function relationValue(value: unknown, displayField?: string, bareLabel?: string
  */
 export function createSchemaColumns<T>(
   schema: Schema,
-  displayFields: Record<string, string | undefined> = {},
+  displayFields: Record<string, DisplayField | undefined> = {},
   bareLabels: Record<string, string> = {},
   locale?: Locale,
 ): DataTableColumn<T>[] {
@@ -62,6 +62,8 @@ export function createSchemaColumns<T>(
       header: field.label,
       ...(field.help_text ? { hint: field.help_text } : {}),
       sortable: field.type !== "relation",
+      // A number (not a choice, which shows its label) lines up on the right.
+      ...((field.type === "integer" || field.type === "number") && !field.choices?.length ? { align: "end" as const } : {}),
       // An opaque read-only id (e.g. `owner_id`), long text or a list is
       // noise in a row - still available through the column picker.
       hidden: (field.format === "uuid" && field.read_only && field.type !== "relation") || Boolean(field.multiline) || field.type === "list",
@@ -72,6 +74,7 @@ export function createSchemaColumns<T>(
             value,
             field.related_endpoint ? displayFields[field.related_endpoint] : undefined,
             field.related_endpoint && value != null ? bareLabels[`${field.related_endpoint}/${String(value)}`] : undefined,
+            locale,
           );
         // A list's content (a script's passages, a quiz's questions) is a
         // page of its own - a row shows how many.

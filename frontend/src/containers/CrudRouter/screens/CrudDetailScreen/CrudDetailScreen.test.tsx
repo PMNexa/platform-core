@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBaseApi } from "../../lib/baseApi";
+import CrudCellsProvider from "../../lib/CrudCellsProvider";
 import type { BaseApi } from "../../lib/baseApi";
 import { createRequest } from "../../lib/request";
 import type { Schema } from "../../lib/schema";
@@ -115,6 +116,24 @@ describe("CrudDetailScreen", () => {
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
   });
 
+  it("formats a datetime display field in the title and breadcrumb, not the raw ISO string", async () => {
+    const { goals } = setup();
+    const iso = "2026-12-02T15:27:00.937218+07:00";
+    const formatted = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+    const schema: Schema = {
+      ...GOAL_SCHEMA,
+      display_field: "started_at",
+      fields: [...GOAL_SCHEMA.fields, { name: "started_at", type: "datetime", required: false, read_only: true, label: "Started at" }],
+    };
+    vi.mocked(goals.schema).mockResolvedValue(schema);
+    vi.mocked(goals.read).mockResolvedValue({ id: "g1", title: "Ship v1", started_at: iso });
+    render(<CrudDetailScreen {...PROPS} />);
+    expect(await screen.findByRole("heading", { name: formatted })).toBeInTheDocument();
+    // The heading and the breadcrumb's last crumb (the display field has no Details cell of its own).
+    expect(screen.getAllByText(formatted)).toHaveLength(2);
+    expect(screen.queryByText(iso)).not.toBeInTheDocument();
+  });
+
   it("edits in place: Edit turns Details into the form, Save updates and shows the saved record", async () => {
     const { goals } = setup();
     vi.mocked(goals.update).mockResolvedValue({ id: "g1", title: "Ship v2", status: "in_progress", parent: "g0", org_id: "o1" });
@@ -187,5 +206,37 @@ describe("CrudDetailScreen", () => {
     fireEvent.click(within(header).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(goals.remove).toHaveBeenCalledWith("g1");
+  });
+});
+
+describe("CrudDetailScreen + CrudCellsProvider", () => {
+  // Same renderers as the list: the host draws a field itself for some records; `undefined` keeps the default.
+  // Keyed by resource, so another resource's detail page is untouched.
+  const CELLS = {
+    goals: { status: (row: Row) => (row.parent === "g0" ? <strong>Held</strong> : undefined) },
+  };
+
+  it("uses the host's renderer for the field where it returns something", async () => {
+    setup();
+    render(<CrudCellsProvider cells={CELLS}><CrudDetailScreen {...PROPS} /></CrudCellsProvider>);
+    expect(await screen.findByText("Held")).toBeInTheDocument();
+    expect(screen.getByText("Held").tagName).toBe("STRONG");
+    expect(screen.queryByText("In progress")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ship v1" })).toBeInTheDocument();
+  });
+
+  it("keeps the default where the renderer returns undefined", async () => {
+    const { goals } = setup();
+    vi.mocked(goals.read).mockResolvedValue({ id: "g1", title: "Ship v1", status: "in_progress", parent: null, org_id: "o1" });
+    render(<CrudCellsProvider cells={CELLS}><CrudDetailScreen {...PROPS} /></CrudCellsProvider>);
+    expect(await screen.findByText("In progress")).toBeInTheDocument();
+    expect(screen.queryByText("Held")).not.toBeInTheDocument();
+  });
+
+  it("leaves other resources' detail pages alone", async () => {
+    setup();
+    render(<CrudCellsProvider cells={{ metrics: CELLS.goals }}><CrudDetailScreen {...PROPS} /></CrudCellsProvider>);
+    expect(await screen.findByText("In progress")).toBeInTheDocument();
+    expect(screen.queryByText("Held")).not.toBeInTheDocument();
   });
 });

@@ -20,7 +20,8 @@ export interface PaginationProps {
  * a `button` gets the disabled/keyboard/focus behavior of the "Prev"/
  * "Next" ends for free instead of needing `preventDefault` plus manual
  * `aria-disabled`. Pure presentation - "page"/"pageCount" are the
- * CALLER's state, same "props in, no owned state" rule as `Table`.
+ * CALLER's state, same "props in, no owned state" rule as `Table`. Its
+ * texts follow the UI language (`useT`).
  */
 function Pagination({ page, pageCount, onPageChange, pageSize, pageSizeOptions, onPageSizeChange, className }: PaginationProps) {
   const t = useT(messages);

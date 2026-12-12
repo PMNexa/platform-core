@@ -12,11 +12,16 @@ export * from "./lib/types";
 export { registerFieldWidget } from "./lib/fieldWidgets";
 export type { FieldWidgetProps } from "./lib/fieldWidgets";
 
+export { useCrudCells } from "./lib/crudCells";
+export type { CrudCellRender, CrudCells } from "./lib/crudCells";
+export { default as CrudCellsProvider } from "./lib/CrudCellsProvider";
+export type { CrudCellsProviderProps } from "./lib/CrudCellsProvider";
+
 export { createBaseApi } from "./lib/baseApi";
 export type { BaseApi, BaseApiRequest } from "./lib/baseApi";
 
-export { createRequest } from "./lib/request";
-export { fieldErrorsOf, formErrorMessage, RequestError } from "./lib/requestError";
+export { createRequest, isRetriable, RETRY_DELAYS_MS, UNAVAILABLE_MESSAGE, withRetry } from "./lib/request";
+export { errorMessage, fieldErrorsOf, formErrorMessage, RequestError } from "./lib/requestError";
 
 export * from "./lib/schema";
 
@@ -53,5 +58,10 @@ export { default as CrudLinkModal } from "./screens/CrudLinkModal";
 export type { CrudLinkModalProps } from "./screens/CrudLinkModal";
 
 export { formatFieldValue } from "./lib/format";
-export { rowLabel } from "./lib/relationOptions";
+export { displayFieldOf, rowLabel } from "./lib/relationOptions";
+export type { DisplayField } from "./lib/relationOptions";
 export { loadSchema } from "./lib/schemaCache";
+
+export { CrudFilterButton, CrudFilterChips } from "./screens/CrudFilterModal";
+export { useSchemaFilters } from "./lib/useSchemaFilters";
+export type { CrudFilterButtonProps, CrudFilterChipsProps } from "./screens/CrudFilterModal";

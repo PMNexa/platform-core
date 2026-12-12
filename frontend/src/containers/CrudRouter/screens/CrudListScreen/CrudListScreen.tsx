@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Badge, Button, Card, CardFooter, CardHeader, DefaultLink, EmptyState, FormControl, Icon, Pagination, Spinner } from "../../../../components";
+import { Alert, Button, Card, CardFooter, CardHeader, DefaultLink, EmptyState, FormControl, Icon, Pagination, Spinner } from "../../../../components";
 import type { LinkComponent } from "../../../../components";
 import { useLocale, useT } from "../../../../i18n";
 import { ColumnPicker, DataTable, useDataTable } from "../../../DataTable";
-import { usePersistedState } from "../../../DataTable/lib/persist";
 import type { DataTableColumn } from "../../../DataTable";
 import { createBaseApi } from "../../lib/baseApi";
+import { useCrudCells } from "../../lib/crudCells";
 import type { BaseApi, BaseApiRequest } from "../../lib/baseApi";
-import { describeCondition, filterParams, type FilterCondition } from "../../lib/filters";
 import { createCrudPaths } from "../../lib/paths";
-import { rowLabel, useBareRelationLabels, useRelatedDisplayFields } from "../../lib/relationOptions";
+import { displayFieldOf, rowLabel, useBareRelationLabels, useRelatedDisplayFields } from "../../lib/relationOptions";
 import { createRequest } from "../../lib/request";
 import { canDo, type Schema } from "../../lib/schema";
 import { createSchemaColumns, toOneRelationFields, withRelationIncludes } from "../../lib/schemaColumns";
-import CrudFilterModal from "../CrudFilterModal";
+import { useSchemaFilters } from "../../lib/useSchemaFilters";
+import CrudFilterModal, { CrudFilterButton, CrudFilterChips } from "../CrudFilterModal";
 import messages from "../../messages";
 
 export interface CrudListScreenProps<T> {
@@ -189,15 +189,21 @@ function CrudListScreenTable<T>({ baseApi, request, schema, basePath, linkCompon
   // Sort, search, page, columns and filters are remembered per resource in
   // this browser (`useDataTable`'s `persistKey`); the filter chips too.
   const persistKey = `crud-list:${baseApi.endpoint}`;
-  const [conditions, setConditions, conditionsRestored] = usePersistedState<FilterCondition[]>(`${persistKey}:conditions`, []);
-  const fieldsByName = useMemo(() => new Map(schema.fields.map((field) => [field.name, field])), [schema]);
 
   const relationFields = useMemo(() => toOneRelationFields(schema), [schema]);
   const displayFields = useRelatedDisplayFields(relationFields, request);
   const [bareLabels, setLabelledRows] = useBareRelationLabels(relationFields, request);
+  const cells = useCrudCells(resource);
+  // A host's `CrudCellsProvider` may draw some cells itself; `undefined` from it keeps the default.
   const schemaColumns = useMemo(
-    () => createSchemaColumns<T>(schema, displayFields, bareLabels, locale),
-    [schema, displayFields, bareLabels, locale],
+    () =>
+      createSchemaColumns<T>(schema, displayFields, bareLabels, locale).map((column) => {
+        const own = cells[column.key];
+        if (!own) return column;
+        const fallback = column.render;
+        return { ...column, render: (row: T) => own(row as Record<string, unknown>) ?? fallback?.(row) };
+      }),
+    [schema, displayFields, bareLabels, cells, locale],
   );
 
   async function handleDelete(row: T) {
@@ -239,7 +245,7 @@ function CrudListScreenTable<T>({ baseApi, request, schema, basePath, linkCompon
       clamp: false,
       render: (row) => {
         const id = rowKey(row);
-        const name = rowLabel(row as Record<string, unknown>, schema.display_field);
+        const name = rowLabel(row as Record<string, unknown>, displayFieldOf(schema), locale);
         return (
           <div className="d-flex gap-1 justify-content-end text-nowrap">
             <Link to={paths.detailPath(id)} className="btn btn-ghost-secondary btn-icon btn-sm" aria-label={t("viewName", { name })}>
@@ -280,17 +286,8 @@ function CrudListScreenTable<T>({ baseApi, request, schema, basePath, linkCompon
     persistKey,
   });
   useEffect(() => setLabelledRows(table.items), [table.items, setLabelledRows]);
-  // Remembered chips -> the same query params (a no-op when they already
-  // match what the table remembered, so the remembered page stays).
-  const { setFilters } = table;
-  useEffect(() => {
-    if (conditionsRestored) setFilters(filterParams(schema, conditions));
-  }, [conditionsRestored, conditions, schema, setFilters]);
-
-  function applyFilters(next: FilterCondition[]) {
-    setConditions(next);
-    table.setFilters(filterParams(schema, next));
-  }
+  // Remembered chips -> the same query params (see `useSchemaFilters`).
+  const { conditions, applyFilters } = useSchemaFilters(schema, table.setFilters, persistKey);
 
   // Where the rows would be when there are none: "nothing matches" (a
   // search or filter is on - offer to clear it) is a different message
@@ -351,15 +348,7 @@ function CrudListScreenTable<T>({ baseApi, request, schema, basePath, linkCompon
               style={{ maxWidth: 240 }}
             />
           )}
-          <Button type="button" variant="secondary" outline className="flex-shrink-0 text-nowrap" onClick={() => setFiltering(true)}>
-            <Icon name="filter" />
-            {t("filter")}
-            {conditions.length > 0 && (
-              <Badge color="primary" light={false} className="ms-1">
-                {conditions.length}
-              </Badge>
-            )}
-          </Button>
+          <CrudFilterButton count={conditions.length} onClick={() => setFiltering(true)} />
           <ColumnPicker
             columns={table.orderedColumns}
             hiddenColumns={table.hiddenColumns}
@@ -368,30 +357,7 @@ function CrudListScreenTable<T>({ baseApi, request, schema, basePath, linkCompon
           />
         </div>
       </CardHeader>
-      {conditions.length > 0 && (
-        <div className="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom">
-          {conditions.map((condition, index) => {
-            const field = fieldsByName.get(condition.field);
-            if (!field) return null;
-            const text = describeCondition(field, condition, locale);
-            return (
-              <Badge key={index} className="d-inline-flex align-items-center gap-1">
-                {text}
-                <button
-                  type="button"
-                  className="btn-close ms-1"
-                  style={{ width: "0.5rem", height: "0.5rem" }}
-                  aria-label={t("removeFilter", { text })}
-                  onClick={() => applyFilters(conditions.filter((_, i) => i !== index))}
-                />
-              </Badge>
-            );
-          })}
-          <Button type="button" variant="link" className="p-0" onClick={() => applyFilters([])}>
-            {t("clear")}
-          </Button>
-        </div>
-      )}
+      <CrudFilterChips schema={schema} conditions={conditions} onChange={applyFilters} />
       {filtering && (
         <CrudFilterModal
           schema={schema}

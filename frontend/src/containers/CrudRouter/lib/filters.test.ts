@@ -72,4 +72,11 @@ describe("filters", () => {
     expect(describeCondition(PARENT, { field: "parent", op: "is", value: "7", valueLabel: "Q3 OKRs" })).toBe("Parent is Q3 OKRs");
     expect(describeCondition(DUE, { field: "target_date", op: "empty", value: "" })).toBe("Due is empty");
   });
+
+  it("labels operators and yes/no in the given language", () => {
+    expect(operatorsFor(TITLE, "vi").map((o) => o.label)).toEqual(["chứa", "là", "không phải là"]);
+    expect(describeCondition(DUE, { field: "target_date", op: "empty", value: "" }, "vi")).toBe("Due để trống");
+    const DONE: SchemaField = { name: "done", type: "boolean", required: false, read_only: false, label: "Xong" };
+    expect(describeCondition(DONE, { field: "done", op: "is", value: "false" }, "vi")).toBe("Xong là không");
+  });
 });

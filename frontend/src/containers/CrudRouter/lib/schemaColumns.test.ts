@@ -32,6 +32,22 @@ describe("createSchemaColumns", () => {
     expect(goal?.render?.({ goal: null })).toBe("—");
   });
 
+  it("formats a sideloaded relation's datetime display field", () => {
+    const startedAt = { name: "started_at", type: "datetime", required: false, read_only: true, label: "Started at" } as const;
+    const iso = "2026-12-02T15:27:00.937218+07:00";
+    const goal = createSchemaColumns(SCHEMA, { "/api/v1/goals": startedAt }).find((column) => column.key === "goal");
+    expect(goal?.render?.({ goal: { id: 8836, started_at: iso } })).toBe(
+      new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)),
+    );
+  });
+
+  it("words a sideloaded relation's boolean display field in the given language", () => {
+    const active = { name: "active", type: "boolean", required: false, read_only: true, label: "Active" } as const;
+    const goal = createSchemaColumns(SCHEMA, { "/api/v1/goals": active }, {}, "vi").find((column) => column.key === "goal");
+    expect(goal?.render?.({ goal: { id: "g1", active: true } })).toBe("Có");
+    expect(goal?.render?.({ goal: { id: "g1", active: false } })).toBe("Không");
+  });
+
   it("labels a bare cross-module id from the looked-up labels", () => {
     const owner = { name: "org_id", type: "relation", required: false, read_only: false, label: "Org", many: false, related_model: null, related_endpoint: "/api/v1/orgs" } as const;
     const column = createSchemaColumns({ fields: [owner] }, {}, { "/api/v1/orgs/o1": "Acme" })[0];

@@ -183,6 +183,15 @@ fold, `platform-core:sidebar-folded`). Folded rail: Tabler's flyout on
 hover/focus only, never remembered - a flyout left open would cover the
 page. A group's label is its storage key, so renaming one reopens it.
 
+**Active link**: exactly one link is marked active - the one whose
+path (its `to` without `?query`) is the most specific match for
+`currentPath` (equal, or a prefix followed by `/`; longest wins). So a
+menu with both `/overview` and `/overview/shipping?source=SHIP` lights
+only the second on `/overview/shipping` (before, both
+prefix-matched and a link with a query never lit). The query itself is
+not compared: two links differing only by query would both qualify, and
+the first in menu order wins.
+
 **`Header` must never carry a `navbar-expand-*` class** — Tabler's CSS
 treats any `.page` child matching `[class*=navbar-expand]` that isn't
 `.navbar-vertical` as "the other navigation" and hides one of the two
@@ -427,6 +436,19 @@ is optional and all-or-nothing - `pageSize`/`pageSizeOptions`/
 nothing wired to change it (or vice versa) isn't a real option, just a
 partially-built one. `containers/DataTable` is the reference consumer.
 
+### Table texts
+
+Every fixed text of the list tables - `Pagination`, `DataTable`,
+`ColumnPicker`, `ResourceTable`, `CrudListScreen`'s toolbar and empty
+states, the "Filter" dialog, its chips and its operator names - comes
+from a message catalog in the UI language (`src/i18n`: `useT(messages)`;
+`components/messages.ts`, `containers/DataTable/messages.ts`,
+`containers/CrudRouter/messages.ts`), never a literal. A new text means
+a key in the catalog with its English and Vietnamese text. Plain
+functions (`filters.ts`'s `operatorsFor`/`describeCondition`,
+`formatFieldValue`) take an optional `locale` (default: the current UI
+language). The host picks the language.
+
 ## Containers (`src/containers/`)
 
 The layer above `components/` - stateful, feature-level compositions.
@@ -437,6 +459,22 @@ folder-per-piece + barrel + colocated test convention as `components/`
 (see its own section above); `containers/index.ts` re-exports every
 container the same way `components/index.ts` does, and `src/index.ts`
 re-exports both barrels.
+
+### CRUD texts
+
+Same as table texts, for the other CRUD screens: Create / Edit / Detail,
+row-action names and tooltips, `CrudRelationSection`, `CrudLinkModal`,
+`CrudFormModal` - all from `containers/CrudRouter/messages.ts`. Plain
+helpers take an optional `locale`: `formatFieldValue(field, value, locale)`,
+`createSchemaColumns(..., locale)`, `rowLabel(row, field, locale)`,
+`formErrorMessage(error, fields, locale)`, `errorMessage(error, locale)`.
+The API-down error is a `RequestError` with `unavailable: true` (its
+`message` stays English, `UNAVAILABLE_MESSAGE`, for non-CRUD callers) -
+show it through `errorMessage`, which says it in the UI language (the
+catalog's `unavailable`), not `error.message`. The resource name
+(breadcrumb, "No X yet") is the schema's `label` / `label_plural`: a
+serializer `Meta.label` / `Meta.label_plural` wins over the model's
+`verbose_name`, so name each resource there.
 
 ### DataTable (`containers/DataTable/`)
 
@@ -588,6 +626,38 @@ was dropped once the button started sharing a `Card`'s header row with
 other controls. `aria-label` carries the accessible name now that
 there's no visible text to derive it from; don't drop that if you ever
 touch this button again.
+
+### ResourceTable (`containers/ResourceTable/`)
+
+**The table to use for any list of rows from a `BaseViewSet` endpoint**
+- in a screen, a tab or a detail page, not only under
+`CrudRouter`. Inputs: `url` (the list endpoint; query params already on
+it, and `filters`, are a fixed scope sent on every request and never
+shown as chips), `columns` (what the "Columns" picker offers, in order)
+and `defaultColumns` (keys shown at first; the rest start hidden). It
+loads `<url>/schema` (`loadSchema`, cached per token), then mounts one
+`useDataTable` with its final columns - fetch, sort (header click),
+search (`?q=`, only when the schema is `searchable`), Filter (the same
+`CrudFilterModal` + chips as `CrudListScreen`, fields limited to the
+table's own columns or `filterFields`), show / hide / reorder columns
+(`ColumnPicker`) and pagination, all server-side.
+
+A `columns` entry is a field name (the schema's column: label, type
+formatting, sortable), an object whose `key` is a field (that column with
+`header`/`render`/`align`... replaced - prefer this over a custom column,
+so it stays filterable and sortable), or an object with any other `key` (a
+column of your own: `header` + `render`; sortable only with `sortKey`).
+Also: `persistKey` (remember sort/search/filters/columns per browser),
+`defaultSort`, `pageSize`, `title`/`actions` (card header), `empty`,
+`rowHref` + `linkComponent` (every cell links to the row, the same
+per-cell stretched link as `CrudListScreen`), `refreshKey` (refetch),
+`onRowsChange`, `caption` (accessible name), `card={false}` (no `Card`).
+Pure helpers (`resolveColumns`, `withFixedFilters`) are in `lib.ts`.
+
+The filter pieces it shares with `CrudListScreen` live in `CrudRouter`:
+`useSchemaFilters` (`lib/`, conditions <-> `setFilters`, remembered under
+`<persistKey>:conditions`) and `CrudFilterButton` / `CrudFilterChips`
+(`screens/CrudFilterModal/CrudFilterBar.tsx`).
 
 ### CrudRouter (`containers/CrudRouter/`)
 
@@ -997,7 +1067,10 @@ resource, it's all from the schema.
 
 **Frontend** (`containers/CrudRouter/screens/`):
 - `CrudDetailScreen` - schema, then record. Tabler page header
-  (breadcrumb back to the list, `label` pretitle, `display_field` title,
+  (breadcrumb back to the list, `label` pretitle, `display_field` title -
+  formatted by its field type like a Details cell, so a datetime
+  `display_field` reads "2 Dec 2026, 15:27", not raw ISO; every
+  `rowLabel` call passes `displayFieldOf(schema)` for the same reason,
   Edit/Delete - Edit turns the Details tab into the schema-driven form
   in place, Save/Cancel, relation tabs disabled meanwhile; no navigation
   to the edit page), then ONE full-width card whose tabs are "Details" (first,
@@ -1011,6 +1084,9 @@ resource, it's all from the schema.
   `loadSchema`, cached per token + endpoint; row from
   `related_endpoint/<id>`) and links to its detail page wherever
   `resourcePath` says it's mounted. Tabs = relations with a `kind`.
+  A host's `CrudCellsProvider` renderer for the resource + field (the
+  same one `CrudListScreen` uses) draws that field in the Details tab;
+  `undefined` keeps the default.
 - **Where another resource is mounted** comes from the host's route
   manifest, not a guess: `routes/useResourcePath.ts` finds the
   `crud-detail-<resource>` route id `createCrudRoutes` registers and joins

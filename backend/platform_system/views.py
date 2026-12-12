@@ -30,6 +30,7 @@ from rest_framework.response import Response
 
 from core_api.i18n import tr, tr_texts
 from core_api.system import (
+    app_name,
     audit,
     default_value,
     env_value,
@@ -152,7 +153,7 @@ class SystemSettingViewSet(BaseViewSet):
         if not to:
             raise ValidationError({"to": ["Give an address to send to."]})
         before = set(OutgoingEmail.objects.filter(kind="test").values_list("id", flat=True))
-        send_email(to, "GoalNexa test email", "Email from this GoalNexa instance works.", kind="test",
+        send_email(to, f"{app_name()} test email", f"Email from this {app_name()} instance works.", kind="test",
                    user_id=request.user.id)
         message = OutgoingEmail.objects.filter(kind="test").exclude(id__in=before).order_by("-created_at").first()
         if message and message.status == EmailStatus.QUEUED:

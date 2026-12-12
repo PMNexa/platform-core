@@ -216,6 +216,25 @@ def email_category(key: str) -> EmailCategory | None:
     return _email_categories.get(key)
 
 
+#: The product name when the host doesn't set `settings.APP_NAME`.
+DEFAULT_APP_NAME = "GoalNexa"
+
+
+def app_name() -> str:
+    """The product name users see - in emails, the default sender name and
+    download file names. One place: the host's `settings.APP_NAME`
+    (e.g. read from an `APP_NAME` environment variable), else
+    `DEFAULT_APP_NAME`. Never write the name into a module's text."""
+    return (getattr(settings, "APP_NAME", "") or "").strip() or DEFAULT_APP_NAME
+
+
+def app_slug() -> str:
+    """`app_name()` as a file-name prefix: "GoalNexa" -> "goalnexa"."""
+    from django.utils.text import slugify
+
+    return slugify(app_name()) or "export"
+
+
 def public_url(path: str = "") -> str:
     """An absolute link to this instance (`settings.PUBLIC_URL`), for mail
     sent outside a request; "" when it isn't set."""
